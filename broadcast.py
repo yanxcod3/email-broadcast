@@ -234,6 +234,17 @@ def load_data(filepath: str = "") -> list[dict]:
         return []
 
 
+def normalize_email_list(raw_email: str) -> str:
+    """Normalisasi daftar email (pisah koma/titik-koma, rapikan spasi, lowercase)."""
+    parts = [e.strip() for e in raw_email.replace(";", ",").split(",") if e.strip()]
+    return ", ".join(parts)
+
+
+def is_valid_email(addr: str) -> bool:
+    """Validasi format alamat email dasar (RFC-like)."""
+    return bool(re.match(r"^[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$", addr.strip()))
+
+
 def create_email(row: dict, sender_name: str, subject_template: str, body_template: str) -> tuple[str, str, str]:
     """Buat email dari data row dan template dengan penggantian placeholder case-insensitive."""
     row_data = dict(row)
@@ -252,6 +263,9 @@ def create_email(row: dict, sender_name: str, subject_template: str, body_templa
             subject = pattern.sub(lambda _: clean_v, subject)
             body = pattern.sub(lambda _: clean_v, body)
     
+    # Sanitasi newline pada subject agar header email tetap valid
+    subject = re.sub(r"[\r\n]+", " ", subject).strip()
+    
     # Pencarian kolom email case-insensitive
     raw_email = ""
     for k, v in row_data.items():
@@ -262,7 +276,7 @@ def create_email(row: dict, sender_name: str, subject_template: str, body_templa
         raw_email = str(row_data.get("Email", "")).strip()
         
     # Standarisasi pemisah koma jika ada beberapa email
-    to_email = ", ".join(e.strip() for e in raw_email.replace(";", ",").split(",") if e.strip())
+    to_email = normalize_email_list(raw_email)
     return to_email, subject, body
 
 
@@ -286,7 +300,10 @@ def send_email(smtp_server: smtplib.SMTP | smtplib.SMTP_SSL, from_email: str, to
             # Bersihkan <br> di sekitar tag list agar tidak menimbulkan jarak berlebih
             formatted = re.sub(r"(</?(?:ul|ol|li)[^>]*>)\s*<br>", r"\1", formatted, flags=re.IGNORECASE)
             formatted = re.sub(r"<br>\s*(</?(?:ul|ol|li)[^>]*>)", r"\1", formatted, flags=re.IGNORECASE)
-            html_body = f'<div style="font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.6; color: #222;">{formatted}</div>'
+            html_body = (
+                "<!DOCTYPE html><html><body style=\"font-family: Arial, Helvetica, sans-serif; "
+                f"font-size: 14px; line-height: 1.6; color: #222;\">{formatted}</body></html>"
+            )
             
         plain_fallback = re.sub(r"<li[^>]*>", "• ", body, flags=re.IGNORECASE)
         plain_fallback = re.sub(r"<br\s*/?>", "\n", plain_fallback, flags=re.IGNORECASE)
@@ -302,12 +319,10 @@ def send_email(smtp_server: smtplib.SMTP | smtplib.SMTP_SSL, from_email: str, to
     msg["From"] = formataddr((sender_name, from_email))
     msg["To"] = to_email
     msg["Reply-To"] = from_email
-    msg["Return-Path"] = from_email
     msg["Subject"] = Header(subject, "utf-8")
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=domain)
-    msg["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Thunderbird/115.0"
-    msg["X-Mailer"] = "Thunderbird 115.0"
+    msg["List-Unsubscribe"] = f"<mailto:{from_email}?subject=Unsubscribe>"
     
     try:
         recipients = [e.strip() for e in to_email.split(",") if e.strip()]
@@ -324,7 +339,7 @@ def init_smtp() -> smtplib.SMTP | smtplib.SMTP_SSL:
     """Inisialisasi koneksi SMTP dengan smart fallback."""
     context = ssl.create_default_context()
     
-    if SMTP_PORT == 465 or not SMTP_USE_TLS:
+    if SMTP_PORT == 465:
         try:
             server = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=12)
         except (ConnectionResetError, ConnectionRefusedError, ssl.SSLError, socket.error) as conn_err:
@@ -387,16 +402,16 @@ def get_sent_emails(log_file: str) -> set[str]:
         
     return {
         email_val for email_val, st in latest_status.items()
-        if st == "success" or st.startswith("delayed")
+        if st == "success" or st.startswith("delayed") or st.startswith("failed: bounced")
     }
 
 
 def get_row_email(row: dict) -> str:
-    """Ambil alamat email dari baris data secara case-insensitive."""
+    """Ambil alamat email dari baris data secara case-insensitive dan ternormalisasi."""
     for k, v in row.items():
         if k and str(k).strip().lower() in ("email", "e-mail", "mail", "surel"):
-            return str(v or "").strip().lower()
-    return str(row.get("Email", "")).strip().lower()
+            return normalize_email_list(str(v or "")).lower()
+    return normalize_email_list(str(row.get("Email", ""))).lower()
 
 
 def is_rate_limit_error(error_msg: str) -> bool:
@@ -472,9 +487,10 @@ def fetch_delivery_reports(limit: int = 100, since_time: datetime | None = None)
                         pass
                 if report_dt is None and len(msg_data[0]) > 0:
                     try:
-                        m_idate = re.search(r'INTERNALDATE "([^"]+)"', str(msg_data[0][0]))
-                        if m_idate:
-                            report_dt = parsedate_to_datetime(m_idate.group(1)).astimezone()
+                        header_bytes = msg_data[0][0] if isinstance(msg_data[0][0], bytes) else str(msg_data[0][0]).encode("utf-8", errors="ignore")
+                        tt = imaplib.Internaldate2tuple(header_bytes)
+                        if tt:
+                            report_dt = datetime.fromtimestamp(time.mktime(tt)).astimezone()
                     except Exception:
                         pass
                 
@@ -911,8 +927,18 @@ def menu_send_broadcast():
                 fail_count += 1
                 log_result(OUTPUT_LOG, row_num, "", "skipped (empty email)", subject)
                 continue
+
+            raw_addrs = [e.strip() for e in to_email.split(",") if e.strip()]
+            valid_addrs = [e for e in raw_addrs if is_valid_email(e)]
+            if not valid_addrs:
+                print(f"  [{i}/{len(target_queue)}] ⚠️ SKIP — Format email tidak valid: {to_email} (Baris #{row_num})")
+                fail_count += 1
+                log_result(OUTPUT_LOG, row_num, to_email, "skipped (invalid email)", subject)
+                continue
+            to_email = ", ".join(valid_addrs)
             
-            session_emails.add(to_email.strip().lower())
+            for addr in valid_addrs:
+                session_emails.add(addr.lower())
             print(f"  [{i}/{len(target_queue)}] (Baris CSV #{row_num}) Mengirim ke : {recipient_display}")
             print(f"        Subjek      : {subject}")
             

@@ -1,21 +1,41 @@
-SENDER_NAME: Tim Informasi
-SUBJECT: Informasi Penting untuk {Nama}
+SENDER_NAME: Ascendium Global
+SUBJECT: Invitation to Submit Your Manuscript to JICE and JAIDS (Ascendium Global)
 
-Halo {Nama},
+Dear {Penulis},
 
-Semoga Anda dalam keadaan sehat dan sukses selalu.
+I hope you are doing well.
 
-Email ini dikirimkan khusus untuk Anda terkait {Topik}. Kami ingin menginformasikan bahwa informasi terbaru untuk Anda telah diperbarui.
+My name is Dini Amalia, Support Contact at Ascendium Global. On behalf of the editorial team, I would like to invite you to consider submitting your work to one of our two open-access journals. <b>Both journals are free of charge: there are no Article Processing Charges (APC) for authors</b>.
 
-Berikut detail informasi Anda:
-- Nama Penerima: {Nama}
-- Keterangan: {Keterangan}
+<b>Journal of Intelligent Computing and Engineering (JICE)</b>
+<ul>
+  <li>e-ISSN: 3164-4333</li>
+  <li>Scope: Artificial Intelligence, Machine Learning, Intelligent Systems, Robotics, Cloud Computing, IoT, and Intelligent Software Engineering, with a Focus on Technology-Driven Engineering Solutions.</li>
+  <li>Journal page: https://journals.ascendiumglobal.org/ajice</li>
+</ul>
 
-Jika Anda memiliki pertanyaan lebih lanjut, jangan ragu untuk membalas email ini.
+<b>Journal of Artificial Intelligence and Data Science (JAIDS)</b>
+<ul>
+  <li>e-ISSN: 3124-7040</li>
+  <li>Scope: Machine Learning, Deep Learning, NLP, Computer Vision, Big Data Analytics, Data Mining, Explainable AI, and AI Applications in Sectors such as Healthcare, Finance, and Education.</li>
+  <li>Journal page: https://journals.ascendiumglobal.org/ajaids</li>
+</ul>
 
-Terima kasih atas perhatian dan kerja sama Anda.
+Both journals publish two issues per year and use double-blind peer review. Each has its own aims and scope, author guidelines, and submission portal, so you are welcome to choose the one that best fits your manuscript.
 
-Salam hangat,
+We came across your research on {Judul} with DOI: {DOI} and believe your further research fit to <b>JICE / JAIDS</b>. You can register and submit here:
+<ul>
+  <li><b>JICE</b>: https://journals.ascendiumglobal.org/ajice/about/submissions</li>
+  <li><b>JAIDS</b>: https://journals.ascendiumglobal.org/ajaids/about/submissions</li>
+</ul> 
 
-Tim Layanan & Operasional
-Website: https://example.com
+Please note that all submissions go through the standard editorial and peer-review process, and acceptance is based on the quality and suitability of the manuscript. Publication in both journals is completely free, with no APC charged at any stage.
+
+If you have any questions about the scope or submission process, please feel free to reply to this email. If you prefer not to receive further invitations, please let me know and I will update our contact list.
+
+Thank you for your time and consideration.
+
+Kind regards,
+Dini Amalia
+Support Contact, JICE and JAIDS
+Ascendium Global (https://ascendiumglobal.org/)
