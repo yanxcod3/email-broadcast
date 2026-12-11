@@ -56,6 +56,9 @@ OUTPUT_LOG = "send_log.csv"                     # Log pengiriman
 # Delay (detik) antar email
 DELAY = 5
 
+# Batas maksimal email dalam sekali proses (0 = tidak dibatasi / kirim semua)
+MAX_SEND_PER_RUN = int(os.getenv("MAX_SEND_PER_RUN") or 0)
+
 # ============================================================
 # FUNCTIONS
 # ============================================================
@@ -830,6 +833,32 @@ def menu_detail_template():
     print("  " + "-" * 50)
 
 
+def apply_batch_limit(queue: list[dict], default_limit: int = 0) -> list[dict]:
+    """Minta input batas jumlah email per sesi pengiriman dan potong antrean sesuai batas."""
+    total = len(queue)
+    if total == 0:
+        return queue
+
+    default_label = f"maks {default_limit}" if default_limit > 0 else "semua"
+    print(f"  Total antrean tersedia: {total} penerima")
+    while True:
+        raw = input(
+            f"  Batas jumlah kirim sesi ini (angka, 0=semua) [Enter={default_label}]: "
+        ).strip()
+        if raw == "":
+            limit = default_limit
+            break
+        if raw.isdigit():
+            limit = int(raw)
+            break
+        print("  ⚠️ Masukkan angka bulat >= 0 (atau tekan Enter untuk default).")
+
+    if limit > 0 and limit < total:
+        print(f"  📌 Sesi ini dibatasi maksimal {limit} email (sisa {total - limit} akan tetap di antrean).")
+        return queue[:limit]
+    return queue
+
+
 def menu_send_broadcast():
     """Menu 3: Send Broadcast dengan Auto-Resume & Deteksi Limit."""
     print("\n" + "=" * 60)
@@ -859,6 +888,7 @@ def menu_send_broadcast():
     print(f"  Pengirim     : {sender_name}")
     print(f"  Subjek       : {subject_template}")
     print(f"  Delay        : {DELAY} detik / email")
+    print(f"  Batas/Sesi   : {MAX_SEND_PER_RUN if MAX_SEND_PER_RUN > 0 else 'Tidak dibatasi (semua)'}")
     print(f"  Log Hasil    : {OUTPUT_LOG}")
     print("-" * 60)
 
@@ -894,8 +924,11 @@ def menu_send_broadcast():
             else:
                 print("  ❌ Pengiriman dibatalkan.")
                 return
+
+        target_queue = apply_batch_limit(target_queue, MAX_SEND_PER_RUN)
     else:
-        konfirmasi = input(f"  Yakin ingin mengirim email ke {len(data)} penerima? (y/n): ").strip().lower()
+        target_queue = apply_batch_limit(target_queue, MAX_SEND_PER_RUN)
+        konfirmasi = input(f"  Yakin ingin mengirim email ke {len(target_queue)} penerima? (y/n): ").strip().lower()
         if konfirmasi != "y":
             print("  ❌ Pengiriman dibatalkan oleh pengguna.")
             return
